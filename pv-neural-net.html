@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How SolarSense Thinks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gold:#c4a35a;--gold-light:#e2c887;--gold-dark:#9a7b3c;--gold-glow:rgba(196,163,90,0.35);
+  --ink:#0c0c0f;--ink-raised:#12121a;--surface:#18181f;--surface-hover:#1f1f28;
+  --border:rgba(255,255,255,0.08);--border-gold:rgba(196,163,90,0.25);
+  --text:#eceae4;--text-muted:#9c9a94;--text-dim:#6b6963;
+  --green:#8fbf7f;--blue:#6ea8fe;--red:#e0655a;
+  --radius-sm:8px;--radius-md:12px;--radius-lg:16px;
+  --shadow-md:0 8px 24px rgba(0,0,0,0.45);--shadow-lift:0 14px 36px rgba(0,0,0,0.55);
+  --ease:cubic-bezier(0.4,0,0.2,1);
+  --font-display:'Outfit',system-ui,sans-serif;--font-body:'DM Sans',system-ui,sans-serif;
+  --pos:#c4a35a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ink);color:var(--text);font-family:var(--font-body);line-height:1.6;}
+body{padding:28px clamp(16px,4vw,48px) 56px;}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(560px 380px at 12% -5%,rgba(196,163,90,0.08),transparent 65%),
+             radial-gradient(720px 520px at 95% 105%,rgba(196,163,90,0.06),transparent 65%);}
+[hidden]{display:none!important;}
+.reveal{opacity:0;transform:translateY(16px);animation:rise .65s var(--ease) forwards;}
+@keyframes rise{to{opacity:1;transform:translateY(0);}}
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;}
+.eyebrow{font-size:.72rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);}
+h1{font-family:var(--font-display);font-size:clamp(1.6rem,3vw,2.2rem);font-weight:700;letter-spacing:-.02em;}
+h1 span{background:linear-gradient(120deg,var(--gold-light),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;}
+.sub{color:var(--text-muted);font-size:.95rem;max-width:52ch;margin-top:6px;}
+.back{color:var(--gold-light);font-size:.88rem;border:1px solid var(--border-gold);padding:9px 16px;border-radius:var(--radius-sm);text-decoration:none;display:inline-block;}
+.back:hover{background:rgba(196,163,90,0.08);border-color:var(--gold);transform:translateY(-1px);}
+main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;max-width:1400px;align-items:start;margin:0 auto;}
+.panel,.card{background:linear-gradient(180deg,var(--ink-raised),#101018);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md);}
+.card{padding:20px;transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s var(--ease);}
+.card:hover{transform:translateY(-2px);border-color:var(--border-gold);box-shadow:var(--shadow-lift);}
+.network-panel{position:relative;padding:14px 14px 0;overflow:hidden;}
+.network-panel::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(300px 300px at var(--mx,50%) var(--my,38%),rgba(196,163,90,0.07),transparent 70%);}
+#net{width:100%;height:auto;display:block;position:relative;z-index:2;}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0;}
+.card h2{font-family:var(--font-display);font-size:.78rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:16px;}
+.caption{min-height:48px;display:flex;align-items:center;padding:12px 16px;border-top:1px solid var(--border);color:var(--text-muted);font-size:.92rem;opacity:1;transition:opacity .2s;}
+.caption::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold-glow);margin-right:12px;flex:0 0 auto;animation:pulse 2.6s ease-in-out infinite;}
+@keyframes pulse{50%{opacity:1;transform:scale(1.35)}0%,100%{opacity:.5;transform:scale(1)}}
+.tooltip{position:absolute;z-index:10;background:rgba(31,31,40,0.85);backdrop-filter:blur(10px);border:1px solid var(--border-gold);border-radius:var(--radius-md);padding:10px 12px;font-size:.78rem;max-width:280px;pointer-events:none;box-shadow:var(--shadow-lift);}
+.tooltip b{color:var(--gold-light);} .tooltip .muted{color:var(--text-dim);}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;}
+.btn{font-family:var(--font-body);font-size:.88rem;font-weight:500;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 18px;color:var(--text);cursor:pointer;transition:all .25s var(--ease);}
+.btn:hover{background:rgba(196,163,90,0.06);border-color:var(--gold);color:var(--gold-light);transform:translateY(-1px);}
+.btn.primary{background:linear-gradient(135deg,var(--gold-light),var(--gold) 55%,var(--gold-dark));color:#14100a;font-weight:700;box-shadow:0 4px 16px rgba(196,163,90,0.25);border:0;}
+.btn.primary:hover{background:linear-gradient(135deg,#eed9a0,var(--gold-light) 55%,var(--gold));box-shadow:0 6px 20px rgba(196,163,90,0.4);}
+.btn.ghost{background:transparent;}
+.presets.panel-presets{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:2px 14px 14px;}
+.presets.panel-presets .btn{font-size:.8rem;padding:8px 13px;}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;cursor:pointer;font-size:.88rem;}
+.switch{position:relative;width:40px;height:22px;background:var(--surface);border:1px solid var(--border);border-radius:11px;flex:0 0 auto;}
+.switch input{position:absolute;opacity:0;width:1px;height:1px;}
+.switch i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--text-muted);transition:transform .25s var(--ease),background .25s;}
+.switch input:checked + i{transform:translateX(18px);background:var(--gold-light);box-shadow:0 0 10px var(--gold-glow);}
+.switch:has(input:checked){background:rgba(196,163,90,0.25);border-color:var(--gold);}
+.switch input:focus-visible + i{outline:2px solid var(--gold-light);outline-offset:2px;}
+.slider-row{margin-bottom:12px;}
+.slider-row .lab{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:6px;}
+.slider-row .lab b{color:var(--gold-light);font-variant-numeric:tabular-nums;font-weight:600;}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;background:linear-gradient(to right,var(--gold) 0%,var(--gold-light) var(--fill,50%),var(--surface) var(--fill,50%));outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;border:1px solid var(--gold-dark);background:radial-gradient(circle at 35% 35%,var(--gold-light),var(--gold) 70%);box-shadow:0 0 10px var(--gold-glow);cursor:pointer;}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2);}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:1px solid var(--gold-dark);background:radial-gradient(circle at 35% 35%,var(--gold-light),var(--gold) 70%);box-shadow:0 0 10px var(--gold-glow);}
+input[type=range]:focus-visible{outline:2px solid var(--gold-light);outline-offset:3px;}
+.readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 14px;}
+.readouts div{background:linear-gradient(180deg,var(--surface-hover),var(--surface));border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;position:relative;}
+.readouts div::before{content:'';position:absolute;left:12%;right:12%;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5;}
+.readouts span{display:block;font-size:.68rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;}
+.readouts strong{font-family:var(--font-display);font-size:1.1rem;font-weight:600;color:var(--gold-light);font-variant-numeric:tabular-nums;}
+#chart{width:100%;height:150px;display:block;}
+.legend{font-size:.78rem;color:var(--text-muted);display:flex;gap:14px;margin-top:8px;}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+.dot.gold{background:var(--gold);box-shadow:0 0 8px var(--gold-glow);} .dot.green{background:var(--green);}
+.bar-row{display:grid;grid-template-columns:74px 1fr 42px;gap:10px;margin-bottom:12px;font-size:.85rem;align-items:center;}
+.bar{height:10px;background:var(--surface);border-radius:6px;border:1px solid var(--border);overflow:hidden;}
+.bar i{display:block;height:100%;width:0;transition:width .5s var(--ease);}
+.bar i.win{box-shadow:0 0 14px 0 currentColor;}
+.bar-row.win .pct{color:var(--text);font-weight:700;}
+.sub-label{font-size:.68em;letter-spacing:.1em;text-transform:uppercase;opacity:.65;margin-left:6px;}
+.pred{margin-top:12px;font-family:var(--font-display);font-size:1.05rem;font-weight:600;min-height:26px;}
+.layer-title{font-family:var(--font-display);font-size:12px;letter-spacing:.12em;text-transform:uppercase;fill:var(--text-dim);}
+.node-base{stroke:var(--border-gold);stroke-width:1;transition:stroke .3s,filter .3s;}
+.node-base.hot{stroke:var(--gold-light);filter:drop-shadow(0 0 6px var(--gold-glow));}
+.node-base.path-lit{stroke:currentColor;stroke-width:1.6;filter:drop-shadow(0 0 6px currentColor);}
+.node-halo{fill:none;stroke:var(--gold);stroke-width:1;animation:breathe 4.2s ease-in-out infinite;}
+@keyframes breathe{0%,100%{stroke-opacity:.10}50%{stroke-opacity:.45}}
+.node-orbit{fill:none;stroke:var(--gold-dark);stroke-opacity:.45;stroke-dasharray:3 7;animation:spin 26s linear infinite;transform-box:fill-box;transform-origin:center;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.node-act{filter:drop-shadow(0 0 5px currentColor);transition:opacity .3s;}
+.ripple{stroke-width:1.5;fill:none;animation:ripple .65s var(--ease) forwards;transform-box:fill-box;transform-origin:center;}
+@keyframes ripple{from{transform:scale(.75);opacity:.55}to{transform:scale(2);opacity:0}}
+.edge.hot{filter:drop-shadow(0 0 5px rgba(226,200,135,0.85));}
+.edge.on-path{filter:drop-shadow(0 0 6px currentColor);}
+.out-sub{font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;}
+.out-pct{font-family:var(--font-display);font-size:13px;font-weight:600;opacity:.8;}
+.out-pct.win{font-size:15px;font-weight:700;opacity:1;}
+.btn:focus-visible,.back:focus-visible{outline:2px solid var(--gold-light);outline-offset:2px;}
+body.reduced .node-halo,body.reduced .node-orbit,body.reduced .caption::before,body.reduced .reveal{animation:none!important;}
+body.reduced .reveal{opacity:1;transform:none;}
+body.reduced .edge,body.reduced .node-act,body.reduced .bar i{transition:none!important;}
+@media (max-width:980px){main{grid-template-columns:1fr;}header{flex-direction:column;}}
+
+html.embed,html.embed body{margin:0;padding:0;height:100%;overflow:hidden;}
+html.embed body::before{opacity:.7;}
+html.embed header{margin:0;padding:8px 12px 6px;gap:10px;align-items:baseline;}
+html.embed .sub,html.embed .back{display:none;}
+html.embed h1{font-size:1.15rem;}
+html.embed .eyebrow{font-size:.62rem;}
+html.embed main{max-width:none;height:calc(100% - 44px);grid-template-columns:minmax(0,1fr) 300px;gap:10px;padding:0 10px 10px;align-items:stretch;}
+html.embed .network-panel{display:flex;flex-direction:column;height:100%;}
+html.embed #net{flex:1;min-height:0;height:100%;}
+html.embed .caption{min-height:36px;padding:8px 12px;font-size:.78rem;}
+html.embed .card{padding:12px;}
+html.embed .card:hover{transform:none;}
+html.embed #chart{height:100px;}
+html.embed .presets.panel-presets{padding:2px 8px 8px;}
+html.embed .side{overflow:auto;}
+</style>
+</head>
+<body>
+<header class="reveal" style="animation-delay:0s">
+  <div>
+    <div class="eyebrow">SolarSense Intelligence</div>
+    <h1>How <span>SolarSense</span> Thinks</h1>
+    <p class="sub">A neural network learns to detect shading, degradation and hot spots from live panel sensor data.</p>
+  </div>
+  <a class="back" href="index.html">Back to site</a>
+</header>
+<main>
+  <section class="panel network-panel reveal" id="netPanel" aria-label="Interactive neural network" style="animation-delay:.08s">
+    <svg id="net" viewBox="0 0 760 600" role="img" aria-label="Neural network diagram"></svg>
+    <div class="btn-row presets panel-presets" id="presets"></div>
+    <div id="tooltip" class="tooltip" hidden></div>
+    <div id="caption" class="caption">Pre-trained on 400 field samples.</div>
+  </section>
+  <aside class="side">
+    <section class="card reveal" id="trainCard" hidden style="animation-delay:.16s">
+      <h2>Training</h2>
+      <div class="btn-row">
+        <button class="btn primary" id="btnTrain" type="button" aria-label="Train">Train</button>
+        <button class="btn" id="btnStep" type="button" aria-label="Step">Step</button>
+        <button class="btn ghost" id="btnReset" type="button" aria-label="Reset">Reset</button>
+      </div>
+      <div class="slider-row" style="margin-top:14px">
+        <div class="lab"><span>Training speed</span><b id="epsVal">8 epochs/s</b></div>
+        <input id="eps" type="range" min="1" max="30" step="1" value="8" aria-label="Training speed">
+      </div>
+      <div class="slider-row">
+        <div class="lab"><span>Learning rate</span><b id="lrVal">0.05</b></div>
+        <input id="lr" type="range" min="0.01" max="1" step="0.01" value="0.05" aria-label="Learning rate">
+      </div>
+      <div class="readouts">
+        <div><span>Epoch</span><strong id="epochVal">0</strong></div>
+        <div><span>Loss</span><strong id="lossVal">-</strong></div>
+        <div><span>Accuracy</span><strong id="accVal">-</strong></div>
+      </div>
+      <canvas id="chart" height="150" aria-label="Loss and accuracy over training epochs"></canvas>
+      <div class="legend"><span><i class="dot gold"></i>Loss</span><span><i class="dot green"></i>Accuracy</span></div>
+    </section>
+    <section class="card reveal" id="sensorCard" hidden style="animation-delay:.24s">
+      <h2>Live sensors</h2>
+      <div id="sliders"></div>
+    </section>
+    <section class="card reveal" style="animation-delay:.32s">
+      <h2>Display</h2>
+      <label class="toggle-row">Training <span class="switch"><input id="toggleTraining" type="checkbox"><i></i></span></label>
+      <label class="toggle-row">Sensors <span class="switch"><input id="toggleSensors" type="checkbox"><i></i></span></label>
+      <label class="toggle-row">Prediction <span class="switch"><input id="togglePrediction" type="checkbox"><i></i></span></label>
+    </section>
+    <section class="card reveal" id="predCard" hidden style="animation-delay:.32s">
+      <h2>Prediction</h2>
+      <div id="bars"></div>
+      <div class="pred" id="predLabel">Move a sensor slider to run a forward pass.</div>
+    </section>
+  </aside>
+</main>
+<script>
+(function(){
+'use strict';
+const CONFIG = {
+  seed: 42,
+  layerSizes: [4, 6, 5, 5, 4, 4],
+  datasetSize: 500,
+  testSplit: 0.2,
+  maxEpochs: 400,
+  pretrainEpochs: 150,
+  learningRate: 0.05,
+  batchSize: 8,
+  gradClip: 1,
+  epochsPerSecond: 8,
+  pulseMs: 380,
+  layerGapMs: 130,
+  weightClip: 2.0,
+  weightHistory: 140,
+  colors: {
+    gold: '#c4a35a', goldLight: '#e2c887',
+    pos: '#c4a35a', neg: '#6ea8fe',
+    classes: ['#8fbf7f', '#6ea8fe', '#e0a75a', '#e0655a']
+  }
+};
+const CLASS_NAMES = ['Normal', 'Shading', 'PID', 'Hot spot'];
+const SENSORS = [
+  { key: 'volt', name: 'Voltage',     unit: 'V',    min: 0, max: 45,   step: 0.5, val: 35 },
+  { key: 'cur',  name: 'Current',     unit: 'A',    min: 0, max: 12,   step: 0.1, val: 8.6 },
+  { key: 'temp', name: 'Temperature', unit: '°C',   min: 0, max: 90,   step: 1,   val: 42 },
+  { key: 'irr',  name: 'Irradiance',  unit: 'W/m²', min: 0, max: 1200, step: 10,  val: 900 }
+];
+const PRESETS = [
+  { name: 'Sunny day', vals: [36, 9.2, 45, 1000] },
+  { name: 'Partial shade', vals: [34, 2.8, 38, 800] },
+  { name: 'Full shade', vals: [30, 0.6, 26, 160] },
+  { name: 'PID', vals: [27.5, 7.8, 47, 980] },
+  { name: 'Hot spot', vals: [27, 6.5, 74, 950] }
+];
+const NS = 'http://www.w3.org/2000/svg';
+const EMBED = /embed=1/.test(location.search) || window.self !== window.top;
+if(EMBED) document.documentElement.classList.add('embed');
+let REDUCED = false;
+try{ REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+if(REDUCED) document.body.classList.add('reduced');
+
+function mulberry32(a){
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function fmt(n,d){ d = d==null ? 3 : d; return Number(n).toFixed(d); }
+function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+function gauss(rand){
+  const u = Math.max(1e-9, rand()), v = Math.max(1e-9, rand());
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function softmax(z){
+  const m = Math.max.apply(null, z);
+  const e = z.map(v => Math.exp(v - m));
+  const s = e.reduce((a,b)=>a+b,0);
+  return e.map(v => v / s);
+}
+function argmax(a){ let i=0; for(let k=1;k<a.length;k++) if(a[k]>a[i]) i=k; return i; }
+function easeInOutQuad(t){ return t<0.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2; }
+function svgEl(tag, attrs){
+  const el = document.createElementNS(NS, tag);
+  if(attrs) Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+  return el;
+}
+
+function genSample(cls, rand){
+  let irr, temp, v, i;
+  if(cls===0){
+    irr = 700 + rand()*500;
+    temp = 20 + irr*0.025 + gauss(rand)*3;
+    v = 38 - (temp-25)*0.10 + gauss(rand)*0.8;
+    i = (irr/1200)*11.5*(0.92 + rand()*0.08);
+  }else if(cls===1){
+    if(rand()<0.55){
+      irr = 500 + rand()*500;
+      temp = 20 + irr*0.022 + gauss(rand)*3;
+      i = (irr/1200)*11.5*(0.25 + rand()*0.30);
+      v = 38 - (temp-25)*0.10 - 1.5 + gauss(rand)*0.8;
+    }else{
+      irr = 60 + rand()*260;
+      temp = 15 + irr*0.03 + gauss(rand)*2.5;
+      i = (irr/1200)*11.5*(0.30 + rand()*0.45);
+      v = (36 - (temp-25)*0.08)*(0.86 + rand()*0.08);
+    }
+  }else if(cls===2){
+    irr = 700 + rand()*400;
+    temp = 20 + irr*0.026 + gauss(rand)*3;
+    v = (38 - (temp-25)*0.10)*(0.70 + rand()*0.10);
+    i = (irr/1200)*11.5*(0.78 + rand()*0.12);
+  }else{
+    irr = 700 + rand()*400;
+    temp = 42 + irr*0.03 + gauss(rand)*4;
+    v = (38 - (temp-25)*0.10)*(0.80 + rand()*0.08);
+    i = (irr/1200)*11.5*(0.70 + rand()*0.15);
+  }
+  irr = clamp(irr, 50, 1200);
+  temp = clamp(temp, 5, 90);
+  v = clamp(v, 5, 45);
+  i = clamp(i, 0.05, 12);
+  const x = [v/45, i/12, temp/90, irr/1200];
+  const y = [0,0,0,0]; y[cls]=1;
+  return { x, cls, y };
+}
+function makeDataset(rand){
+  const data = [];
+  for(let c=0;c<4;c++) for(let n=0;n<125;n++) data.push(genSample(c, rand));
+  for(let i=data.length-1;i>0;i--){ const j = Math.floor(rand()*(i+1)); const t=data[i]; data[i]=data[j]; data[j]=t; }
+  const nTest = Math.floor(CONFIG.datasetSize * CONFIG.testSplit);
+  return { train: data.slice(nTest), test: data.slice(0, nTest) };
+}
+
+function createModel(rand){
+  const L = CONFIG.layerSizes, W=[], b=[];
+  for(let l=1;l<L.length;l++){
+    const fanIn = L[l-1], fanOut = L[l], scale = Math.sqrt(2/fanIn);
+    const w = [], bb = [];
+    for(let j=0;j<fanOut;j++){
+      const row = [];
+      for(let i=0;i<fanIn;i++) row.push((rand()*2-1)*scale);
+      w.push(row); bb.push(0);
+    }
+    W.push(w); b.push(bb);
+  }
+  return { W, b };
+}
+function leaky(v){ return v>0 ? v : 0.01*v; }
+function forward(model, x){
+  const acts=[x.slice()], zs=[];
+  for(let l=0;l<model.W.length;l++){
+    const W=model.W[l], b=model.b[l], prev=acts[l], z=[];
+    for(let j=0;j<W.length;j++){
+      let s=b[j];
+      for(let i=0;i<prev.length;i++) s += W[j][i]*prev[i];
+      z.push(s);
+    }
+    zs.push(z);
+    acts.push(l===model.W.length-1 ? softmax(z) : z.map(leaky));
+  }
+  return { acts, zs };
+}
+function trainEpoch(model, trainSet, lr, rand, batchSize){
+  const idx = trainSet.map((_,i)=>i);
+  for(let i=idx.length-1;i>0;i--){ const j=Math.floor(rand()*(i+1)); const t=idx[i]; idx[i]=idx[j]; idx[j]=t; }
+  let loss=0;
+  for(let s=0;s<idx.length;s+=batchSize){
+    const batch = idx.slice(s, s+batchSize);
+    const dW = model.W.map(layer => layer.map(row => row.map(()=>0)));
+    const db = model.b.map(layer => layer.map(()=>0));
+    for(let bi=0;bi<batch.length;bi++){
+      const sample = trainSet[batch[bi]];
+      const { acts, zs } = forward(model, sample.x);
+      const out = acts[acts.length-1];
+      loss -= Math.log(Math.max(out[sample.cls], 1e-9));
+      let delta = out.map((p,k)=> p - sample.y[k]);
+      for(let l=model.W.length-1;l>=0;l--){
+        const prev = acts[l];
+        for(let j=0;j<delta.length;j++){
+          db[l][j] += delta[j];
+          for(let i=0;i<prev.length;i++) dW[l][j][i] += delta[j]*prev[i];
+        }
+        if(l===0) break;
+        const nextD = delta, W=model.W[l], a=acts[l];
+        const nd = [];
+        for(let i=0;i<a.length;i++){
+          let sm=0;
+          for(let j=0;j<W.length;j++) sm += W[j][i]*nextD[j];
+          nd.push((a[i]>0?1:0.01)*sm);
+        }
+        delta = nd;
+      }
+    }
+    const n = batch.length;
+    for(let l=0;l<model.W.length;l++){
+      for(let j=0;j<model.W[l].length;j++){
+        model.b[l][j] -= lr * clamp(db[l][j]/n, -CONFIG.gradClip, CONFIG.gradClip);
+        for(let i=0;i<model.W[l][j].length;i++){
+          model.W[l][j][i] -= lr * clamp(dW[l][j][i]/n, -CONFIG.gradClip, CONFIG.gradClip);
+        }
+      }
+    }
+  }
+  return loss / trainSet.length;
+}
+function accuracy(model, test){
+  let ok=0;
+  for(let i=0;i<test.length;i++){
+    const out = forward(model, test[i].x).acts;
+    if(argmax(out[out.length-1])===test[i].cls) ok++;
+  }
+  return ok / test.length;
+}
+
+const N_WEIGHTS = CONFIG.layerSizes.slice(1).reduce((s,n,i)=>s+n*CONFIG.layerSizes[i],0);
+const N_BIASES = CONFIG.layerSizes.slice(1).reduce((s,n)=>s+n,0);
+
+const state = {
+  input: SENSORS.map(s => s.val / s.max),
+  model: null,
+  acts: null,
+  zs: null,
+  train: null, test: null,
+  epoch: 0, training: false, said90: false,
+  lossHist: [], accHist: [],
+  lr: CONFIG.learningRate, eps: CONFIG.epochsPerSecond,
+  forwardBusy: false, paused: false, mode: 'idle',
+  lastEpoch: 0, lastAmbient: 0,
+  captionTimer: 0, captionIdx: 0
+};
+let initRand, dataRand, shuffleRand;
+let nodes=[], edges=[];
+let pulses=[], pulseRaf=0;
+
+function computePositions(){
+  const L=CONFIG.layerSizes, pos=[], marginX=100, topPad=320;
+  for(let l=0;l<L.length;l++){
+    const n=L[l], x=100 + l*(560/5), sp=Math.min(86, 400/Math.max(n-1,1));
+    const col=[];
+    for(let j=0;j<n;j++) col.push({ x, y: topPad + (j-(n-1)/2)*sp, l, j });
+    pos.push(col);
+  }
+  return pos;
+}
+function edgePathD(x1,y1,x2,y2){
+  if(Math.abs(y2-y1)<1) y2 -= 1;
+  return 'M '+x1+' '+y1+' L '+x2+' '+y2;
+}
+function buildSVG(){
+  const svg=document.getElementById('net');
+  svg.innerHTML='';
+  const defs=svgEl('defs');
+  const glow=svgEl('filter',{id:'glow',x:'-80%',y:'-80%',width:'260%',height:'260%'});
+  glow.appendChild(svgEl('feGaussianBlur',{stdDeviation:'3.5',result:'b'}));
+  const mer=svgEl('feMerge'); mer.appendChild(svgEl('feMergeNode',{in:'b'})); mer.appendChild(svgEl('feMergeNode',{in:'SourceGraphic'}));
+  glow.appendChild(mer); defs.appendChild(glow);
+  const ng=svgEl('radialGradient',{id:'nodeGrad',cx:'35%',cy:'35%',r:'80%'});
+  ng.appendChild(svgEl('stop',{offset:'0%','stop-color':'#23232e'}));
+  ng.appendChild(svgEl('stop',{offset:'100%','stop-color':'#14141b'}));
+  defs.appendChild(ng);
+  const fp=svgEl('linearGradient',{id:'flowPos',x1:'0%',y1:'0%',x2:'100%',y2:'0%'});
+  fp.appendChild(svgEl('stop',{offset:'0%','stop-color':'var(--pos)','stop-opacity':'0.2'}));
+  fp.appendChild(svgEl('stop',{offset:'100%','stop-color':CONFIG.colors.goldLight,'stop-opacity':'1'}));
+  defs.appendChild(fp);
+  svg.appendChild(defs);
+  const gEdges=svgEl('g'), gHits=svgEl('g'), gNodes=svgEl('g');
+  const gRipples=svgEl('g',{id:'ripples'});
+  const gPulses=svgEl('g',{id:'pulses',filter:'url(#glow)'});
+  svg.appendChild(gEdges); svg.appendChild(gHits); svg.appendChild(gNodes);
+  svg.appendChild(gRipples); svg.appendChild(gPulses);
+
+  const pos=computePositions();
+  const titles=['Sensors','Hidden layer 1','Hidden layer 2','Hidden layer 3','Hidden layer 4','Condition'];
+  titles.forEach((t,l)=>{
+    const x=pos[l][0].x;
+    const tx=svgEl('text',{x:x,y:44,'text-anchor':'middle',class:'layer-title'});
+    tx.textContent=t; svg.appendChild(tx);
+  });
+
+  edges=[]; nodes=[];
+  const L=CONFIG.layerSizes;
+  for(let k=0;k<L.length-1;k++){
+    for(let j=0;j<L[k+1];j++){
+      for(let i=0;i<L[k];i++){
+        const a=pos[k][i], b=pos[k+1][j];
+        const d=edgePathD(a.x,a.y,b.x,b.y);
+        const line=svgEl('path',{d:d,class:'edge',fill:'none',stroke:'url(#flowPos)','stroke-width':'1',opacity:'0.2'});
+        const hit=svgEl('path',{d:d,class:'hit',fill:'none',stroke:'transparent','stroke-width':'14','pointer-events':'stroke'});
+        gEdges.appendChild(line); gHits.appendChild(hit);
+        const rec={ line, hit, i, j, k, hist:[], len:0, a, b };
+        hit.addEventListener('mouseenter', ev => showEdgeTip(ev, rec));
+        hit.addEventListener('mouseleave', () => hideTip(rec));
+        edges.push(rec);
+      }
+    }
+  }
+  for(let l=0;l<L.length;l++){
+    const col=[];
+    for(let j=0;j<L[l];j++){
+      const p=pos[l][j], g=svgEl('g');
+      const halo=svgEl('circle',{class:'node-halo',cx:p.x,cy:p.y,r:24});
+      halo.style.animationDelay=(l*0.5+j*0.25)+'s';
+      const orbit=svgEl('circle',{class:'node-orbit',cx:p.x,cy:p.y,r:21});
+      if((l+j)%2) orbit.style.animationDirection='reverse';
+      const base=svgEl('circle',{class:'node-base',cx:p.x,cy:p.y,r:18,fill:'url(#nodeGrad)'});
+      const act=svgEl('circle',{class:'node-act',cx:p.x,cy:p.y,r:13,opacity:'0',fill:CONFIG.colors.gold});
+      const core=svgEl('circle',{cx:p.x,cy:p.y,r:4.5,opacity:'0',fill:CONFIG.colors.goldLight});
+      const hit=svgEl('circle',{cx:p.x,cy:p.y,r:26,fill:'transparent'});
+      g.appendChild(halo); g.appendChild(orbit); g.appendChild(base); g.appendChild(act); g.appendChild(core); g.appendChild(hit);
+      const rec={ g, halo, orbit, base, act, core, hit, l, j, p, outPct:null, outSub:null };
+      if(l===0){
+        const lab=svgEl('text',{x:p.x-28,y:p.y+4,'text-anchor':'end',fill:CONFIG.colors.goldLight,'font-size':'12'});
+        lab.textContent=SENSORS[j].name; g.appendChild(lab); rec.label=lab;
+      }
+      if(l===L.length-1){
+        const lab=svgEl('text',{x:p.x+28,y:j===1?p.y-3:p.y+4,'text-anchor':'start','font-size':'12',fill:CONFIG.colors.classes[j]});
+        lab.textContent=CLASS_NAMES[j]; g.appendChild(lab); rec.label=lab;
+        if(j===1){
+          const sub=svgEl('text',{x:p.x+28,y:p.y+12,'text-anchor':'start',class:'out-sub',fill:CONFIG.colors.classes[1]});
+          sub.textContent='partial'; g.appendChild(sub); rec.outSub=sub;
+        }
+        const pct=svgEl('text',{x:p.x,y:p.y+44,'text-anchor':'middle',class:'out-pct',fill:CONFIG.colors.classes[j]});
+        pct.textContent=''; g.appendChild(pct); rec.outPct=pct;
+      }
+      hit.addEventListener('mouseenter', ev => showNodeTip(ev, rec));
+      hit.addEventListener('mouseleave', () => hideTip(rec));
+      gNodes.appendChild(g);
+      col.push(rec);
+    }
+    nodes.push(col);
+  }
+  requestAnimationFrame(()=>{
+    edges.forEach(e => { try{ e.len = e.line.getTotalLength(); }catch(err){ e.len=1; } });
+  });
+}
+
+function shadeSev(){ return state.input[3]*1200 < 350 ? 'full' : 'partial'; }
+function classLabel(i){ return i===1 ? 'Shading ('+shadeSev()+')' : CLASS_NAMES[i]; }
+
+function decisionPath(){
+  if(!state.acts) return { edges:new Set(), nodes:new Set() };
+  const L=CONFIG.layerSizes, win=argmax(state.acts[state.acts.length-1]);
+  const eSet=new Set(), nSet=new Set();
+  nSet.add((L.length-1)+':'+win);
+  let j=win;
+  for(let k=state.model.W.length-1;k>=0;k--){
+    const W=state.model.W[k], a=state.acts[k];
+    let bi=0, best=-1;
+    for(let i=0;i<a.length;i++){
+      const m=Math.abs(W[j][i]*a[i]);
+      if(m>best){ best=m; bi=i; }
+    }
+    eSet.add(k+':'+bi+':'+j);
+    nSet.add(k+':'+bi);
+    j=bi;
+  }
+  return { edges:eSet, nodes:nSet };
+}
+function updateEdges(){
+  const dp = state.acts ? decisionPath() : { edges:new Set(), nodes:new Set() };
+  edges.forEach(e=>{
+    const w = state.model.W[e.k][e.j][e.i];
+    const m = Math.min(Math.abs(w), CONFIG.weightClip);
+    const key=e.k+':'+e.i+':'+e.j;
+    const on=dp.edges.has(key);
+    e.line.classList.toggle('on-path', on);
+    if(on){
+      e.line.setAttribute('stroke-width', String(1.4+m*2.2));
+      e.line.setAttribute('opacity','0.95');
+      e.line.style.color=CONFIG.colors.goldLight;
+    }else{
+      e.line.setAttribute('stroke-width', String(0.6+m*2.2));
+      e.line.setAttribute('opacity', String((0.10+(m/CONFIG.weightClip)*0.75)*(dp.edges.size?0.5:1)));
+      e.line.style.color='';
+    }
+  });
+  nodes.forEach((col,l)=> col.forEach((n,j)=>{
+    const on=dp.nodes.has(l+':'+j);
+    n.base.classList.toggle('path-lit', on);
+    if(on) n.base.style.color=CONFIG.colors.goldLight; else n.base.style.color='';
+  }));
+}
+function revealLayer(l){
+  const col=nodes[l];
+  col.forEach((n,j)=>{
+    const v = state.acts ? state.acts[l][j] : 0;
+    let op, colr;
+    if(l===0){ op=0.25+0.75*v; colr=CONFIG.colors.goldLight; }
+    else if(l===nodes.length-1){ op=0.15+0.85*v; colr=CONFIG.colors.classes[j]; }
+    else { op=0.12+0.88*Math.min(Math.abs(v),1); colr=CONFIG.colors.gold; }
+    n.act.setAttribute('opacity', String(op));
+    n.core.setAttribute('opacity', String(op));
+    n.act.setAttribute('fill', colr);
+    n.core.setAttribute('fill', l===0||l===nodes.length-1?CONFIG.colors.goldLight:colr);
+    n.act.style.color=colr; n.core.style.color=colr;
+  });
+}
+function revealAll(){ for(let l=0;l<nodes.length;l++) revealLayer(l); }
+
+const pulseLayer=()=>document.getElementById('pulses');
+function spawnPulses(k){
+  if(REDUCED) return;
+  edges.filter(e=>e.k===k).forEach(e=>{
+    const w=state.model.W[e.k][e.j][e.i];
+    const m=Math.min(Math.abs(w), CONFIG.weightClip)/CONFIG.weightClip;
+    if(m<0.03) return;
+    const dur=CONFIG.pulseMs*(1.15-0.45*m), r=2.4+3.2*m;
+    addPulse(e, r*0.55, dur, 0.4, 70);
+    addPulse(e, r, dur, 0.45+0.55*m, 0);
+  });
+}
+function addPulse(e, r, dur, baseOpacity, delay){
+  const el=svgEl('circle',{r:String(r),fill:CONFIG.colors.goldLight});
+  pulseLayer().appendChild(el);
+  pulses.push({ el, path:e.line, len:e.len||1, t0:performance.now()+delay, dur, baseOpacity });
+}
+function spawnAmbientPulse(){
+  if(!edges.length) return;
+  const e=edges[Math.floor(Math.random()*edges.length)];
+  const w=state.model.W[e.k][e.j][e.i];
+  const m=Math.min(Math.abs(w)/0.8, 1);
+  if(m<0.05 || Math.random()>0.3+0.7*m) return;
+  addPulse(e, 1.8+2*m, 1000, 0.30+0.45*m, 0);
+}
+function spawnRipples(l){
+  if(REDUCED) return;
+  const g=document.getElementById('ripples');
+  nodes[l].forEach((n,j)=>{
+    const colr = l===0 ? CONFIG.colors.goldLight : (l===nodes.length-1 ? CONFIG.colors.classes[j] : CONFIG.colors.gold);
+    const c=svgEl('circle',{class:'ripple',cx:n.p.x,cy:n.p.y,r:18,stroke:colr});
+    c.addEventListener('animationend', ()=> c.remove());
+    g.appendChild(c);
+  });
+}
+function tickPulses(now){
+  for(let i=pulses.length-1;i>=0;i--){
+    const p=pulses[i], t=(now-p.t0)/p.dur;
+    if(t>=1){ p.el.remove(); pulses.splice(i,1); continue; }
+    if(t<0){ p.el.setAttribute('opacity','0'); continue; }
+    const e=easeInOutQuad(t);
+    try{
+      const pt=p.path.getPointAtLength(p.len*e);
+      p.el.setAttribute('cx', pt.x); p.el.setAttribute('cy', pt.y);
+    }catch(err){}
+    p.el.setAttribute('opacity', String(p.baseOpacity*Math.sin(Math.PI*t)));
+  }
+}
+
+function computeForward(){
+  const r=forward(state.model, state.input);
+  state.acts=r.acts; state.zs=r.zs;
+}
+function silentForward(){
+  computeForward(); updateEdges(); revealAll(); updateBars();
+}
+async function forwardAnimated(){
+  if(state.forwardBusy){ silentForward(); return; }
+  if(REDUCED || state.training){ silentForward(); return; }
+  state.forwardBusy=true;
+  computeForward();
+  setCaption('Forward pass: sensor values flow through the network, layer by layer.');
+  revealLayer(0); spawnRipples(0);
+  for(let k=0;k<state.model.W.length;k++){
+    spawnPulses(k);
+    await sleep(CONFIG.pulseMs + CONFIG.layerGapMs);
+    revealLayer(k+1); spawnRipples(k+1);
+  }
+  updateEdges(); updateBars();
+  state.forwardBusy=false;
+}
+
+function buildBars(){
+  const box=document.getElementById('bars'); box.innerHTML='';
+  CLASS_NAMES.forEach((name,i)=>{
+    const row=document.createElement('div'); row.className='bar-row'; row.dataset.i=i;
+    const nm=document.createElement('span'); nm.style.color=CONFIG.colors.classes[i]; nm.textContent=name;
+    if(i===1){ const sub=document.createElement('span'); sub.className='sub-label'; sub.textContent='partial'; nm.appendChild(sub); }
+    const bar=document.createElement('div'); bar.className='bar';
+    const fill=document.createElement('i'); fill.style.background=CONFIG.colors.classes[i]; fill.style.color=CONFIG.colors.classes[i];
+    bar.appendChild(fill);
+    const pct=document.createElement('span'); pct.className='pct'; pct.textContent='0%';
+    row.appendChild(nm); row.appendChild(bar); row.appendChild(pct);
+    box.appendChild(row);
+  });
+}
+function updateBars(){
+  if(!state.acts) return;
+  const p=state.acts[state.acts.length-1], win=argmax(p), sev=shadeSev();
+  document.querySelectorAll('.bar-row').forEach((row,i)=>{
+    const fill=row.querySelector('i'), pct=row.querySelector('.pct');
+    fill.style.width=(p[i]*100)+'%';
+    fill.classList.toggle('win', i===win);
+    row.classList.toggle('win', i===win);
+    pct.textContent=Math.round(p[i]*100)+'%';
+    const sub=row.querySelector('.sub-label');
+    if(sub){ sub.textContent=sev; sub.style.opacity = win===1 ? '0.9' : '0.3'; }
+  });
+  nodes[nodes.length-1].forEach((n,i)=>{
+    if(n.outPct){
+      n.outPct.textContent=Math.round(p[i]*100)+'%';
+      n.outPct.classList.toggle('win', i===win);
+    }
+    if(n.outSub){ n.outSub.textContent=sev; n.outSub.style.opacity = win===1 ? '0.85' : '0.35'; }
+  });
+  let html='Prediction: <span style="color:'+CONFIG.colors.classes[win]+'">'+CLASS_NAMES[win]+'</span>';
+  if(win===1) html+=' <span class="sub-label">'+sev+'</span>';
+  html+=' ('+Math.round(p[win]*100)+'%)';
+  document.getElementById('predLabel').innerHTML=html;
+}
+
+function paintRange(el){
+  const min=+el.min, max=+el.max, v=+el.value;
+  el.style.setProperty('--fill', ((v-min)/(max-min)*100)+'%');
+}
+function buildSliders(){
+  const box=document.getElementById('sliders'); box.innerHTML='';
+  SENSORS.forEach((s,idx)=>{
+    const wrap=document.createElement('div'); wrap.className='slider-row';
+    wrap.innerHTML='<div class="lab"><span>'+s.name+'</span><b id="sv'+idx+'">'+s.val+' '+s.unit+'</b></div>';
+    const inp=document.createElement('input');
+    inp.type='range'; inp.min=s.min; inp.max=s.max; inp.step=s.step; inp.value=s.val;
+    inp.id='s'+s.key; inp.setAttribute('aria-label', s.name);
+    paintRange(inp);
+    inp.addEventListener('input', ()=>{
+      const val=+inp.value;
+      document.getElementById('sv'+idx).textContent=val+' '+s.unit;
+      state.input[idx]=val/s.max;
+      paintRange(inp);
+      if(state.training || REDUCED) silentForward(); else forwardAnimated();
+    });
+    wrap.appendChild(inp); box.appendChild(wrap);
+  });
+}
+function setSensors(vals){
+  SENSORS.forEach((s,idx)=>{
+    const inp=document.getElementById('s'+s.key);
+    inp.value=vals[idx];
+    document.getElementById('sv'+idx).textContent=vals[idx]+' '+s.unit;
+    state.input[idx]=vals[idx]/s.max;
+    paintRange(inp);
+  });
+}
+function buildPresets(){
+  const box=document.getElementById('presets'); box.innerHTML='';
+  PRESETS.forEach(p=>{
+    const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=p.name;
+    b.setAttribute('aria-label', p.name);
+    b.addEventListener('click', ()=>{
+      setSensors(p.vals);
+      setCaption('Scenario: '+p.name+'. Watch how the network classifies these sensor readings.');
+      if(state.training || REDUCED) silentForward(); else forwardAnimated();
+    });
+    box.appendChild(b);
+  });
+}
+
+function neuronName(l,j){
+  if(l===0) return SENSORS[j].name;
+  if(l===nodes.length-1) return CLASS_NAMES[j];
+  return 'H'+l+'.'+(j+1);
+}
+function topTerms(l,j){
+  if(l===0 || !state.acts) return '';
+  const W=state.model.W[l-1][j], a=state.acts[l-1];
+  const terms=a.map((av,i)=>({i, v:W[i]*av})).sort((x,y)=>Math.abs(y.v)-Math.abs(x.v)).slice(0,3);
+  return terms.map(t=>'w·a').join(' + ')+' + … + bias';
+}
+function showNodeTip(ev, rec){
+  rec.base.classList.add('hot');
+  const tip=document.getElementById('tooltip');
+  let html='<b>'+neuronName(rec.l, rec.j)+'</b><br>';
+  if(rec.l===0){
+    const s=SENSORS[rec.j];
+    html+='Raw: '+(state.input[rec.j]*s.max).toFixed(s.step<1?1:0)+' '+s.unit+'<br>Normalized input: '+fmt(state.input[rec.j]);
+  }else if(state.zs){
+    const z=state.zs[rec.l-1][rec.j], bias=state.model.b[rec.l-1][rec.j];
+    const actName = rec.l===nodes.length-1 ? 'softmax(z)' : 'leaky_relu(z)';
+    html+='Weighted sum z = '+fmt(z)+' (bias '+fmt(bias)+')<br>'+actName+' = '+fmt(state.acts[rec.l][rec.j]);
+    html+='<br><span class="muted">'+topTerms(rec.l, rec.j)+'</span>';
+  }
+  placeTip(ev, html);
+}
+function showEdgeTip(ev, e){
+  e.line.classList.add('hot');
+  nodes[e.k][e.i].base.classList.add('hot');
+  nodes[e.k+1][e.j].base.classList.add('hot');
+  const w=state.model.W[e.k][e.j][e.i];
+  let html='<b>Weight '+fmt(w,4)+'</b><br><span class="muted">'+neuronName(e.k,e.i)+' → '+neuronName(e.k+1,e.j)+'</span><br>';
+  if(e.hist.length<2) html+='<span class="muted">Train to see this weight evolve.</span>';
+  else{
+    const pts=e.hist.slice(-80);
+    let mn=Math.min.apply(null,pts), mx=Math.max.apply(null,pts), span=Math.max(mx-mn,1e-6);
+    const poly=pts.map((v,i)=>{
+      const x=2+i*(116/Math.max(pts.length-1,1));
+      const y=24-((v-mn)/span)*20;
+      return x+','+y;
+    }).join(' ');
+    html+='<svg width="120" height="26"><polyline points="'+poly+'" fill="none" stroke="'+CONFIG.colors.goldLight+'" stroke-width="1.5"/>';
+    if(mn<0 && mx>0){
+      const zy=24-((0-mn)/span)*20;
+      html+='<line x1="2" y1="'+zy+'" x2="118" y2="'+zy+'" stroke="rgba(255,255,255,0.15)"/>';
+    }
+    html+='</svg>';
+  }
+  placeTip(ev, html);
+}
+function placeTip(ev, html){
+  const tip=document.getElementById('tooltip'), panel=document.getElementById('netPanel');
+  const r=panel.getBoundingClientRect();
+  tip.innerHTML=html; tip.hidden=false;
+  let x=ev.clientX-r.left+14, y=ev.clientY-r.top+14;
+  x=clamp(x,4,r.width-290); y=clamp(y,4,r.height-130);
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function hideTip(rec){
+  document.getElementById('tooltip').hidden=true;
+  document.querySelectorAll('.hot').forEach(el=>el.classList.remove('hot'));
+}
+
+const CAPTIONS=[
+  'Hover any neuron to see its math, or any connection to see its weight.',
+  'Move a sensor slider to run a live forward pass through the network.',
+  'The network arrives pre-trained. Reset it from the training panel to watch it learn from scratch.',
+  'Edge thickness shows weight strength; the bright fade runs from each sensor toward the outputs.',
+  'The glowing chain shows the strongest neurons behind the current prediction.'
+];
+function setCaption(text){
+  const el=document.getElementById('caption');
+  const wait=REDUCED?0:200;
+  el.style.opacity='0';
+  setTimeout(()=>{ el.childNodes[0] && el.childNodes[0].nodeType===3 ? null : null; el.textContent=text; el.style.opacity='1'; }, wait);
+}
+
+function updateReadouts(loss, acc){
+  document.getElementById('epochVal').textContent=String(state.epoch);
+  document.getElementById('lossVal').textContent=loss==null?'-':fmt(loss);
+  document.getElementById('accVal').textContent=acc==null?'-':Math.round(acc*100)+'%';
+}
+function drawChart(){
+  const c=document.getElementById('chart');
+  if(!c || c.offsetWidth===0) return;
+  const dpr=window.devicePixelRatio||1;
+  const w=c.clientWidth, h=c.clientHeight||150;
+  c.width=w*dpr; c.height=h*dpr;
+  const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle='rgba(255,255,255,0.06)';
+  [0.25,0.5,0.75].forEach(p=>{ ctx.beginPath(); ctx.moveTo(8,h*p); ctx.lineTo(w-8,h*p); ctx.stroke(); });
+  if(!state.lossHist.length){
+    ctx.fillStyle='#6b6963'; ctx.font='12px DM Sans,sans-serif';
+    ctx.fillText('Press Train to begin.', 10, h/2);
+    return;
+  }
+  const maxLoss=Math.max.apply(null, state.lossHist.concat([0.05]));
+  const mapX=i=> 8 + i*((w-16)/Math.max(state.lossHist.length-1,1));
+  const mapLy=v=> h-8-(v/maxLoss)*(h-24);
+  const mapAy=v=> h-8-v*(h-24);
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'rgba(196,163,90,0.20)'); g.addColorStop(1,'transparent');
+  ctx.beginPath();
+  state.lossHist.forEach((v,i)=>{ const x=mapX(i), y=mapLy(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.lineTo(mapX(state.lossHist.length-1), h-8); ctx.lineTo(mapX(0), h-8); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath();
+  state.lossHist.forEach((v,i)=>{ const x=mapX(i), y=mapLy(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.strokeStyle=CONFIG.colors.gold; ctx.lineWidth=2; ctx.stroke();
+  if(state.accHist.length){
+    ctx.beginPath();
+    state.accHist.forEach((v,i)=>{ const x=mapX(i), y=mapAy(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.strokeStyle=CONFIG.colors.classes[0]; ctx.lineWidth=2; ctx.stroke();
+  }
+}
+
+function pushWeightHist(){
+  edges.forEach(e=>{
+    e.hist.push(state.model.W[e.k][e.j][e.i]);
+    if(e.hist.length>CONFIG.weightHistory) e.hist.shift();
+  });
+}
+function doEpoch(){
+  const loss=trainEpoch(state.model, state.train, state.lr, shuffleRand, CONFIG.batchSize);
+  state.epoch++;
+  const acc=accuracy(state.model, state.test);
+  state.lossHist.push(loss); state.accHist.push(acc);
+  pushWeightHist();
+  updateEdges(); updateReadouts(loss, acc); drawChart();
+  if(state.epoch%3===0) silentForward();
+  if(!state.said90 && acc>=0.9){
+    state.said90=true;
+    setCaption('Accuracy just passed 90%: the network now reliably separates every operating condition.');
+  }else if(state.epoch%10===0){
+    setCaption('Epoch '+state.epoch+': backpropagation is adjusting '+N_WEIGHTS+' weights and '+N_BIASES+' biases. Loss '+fmt(loss)+'.');
+  }
+  if(state.epoch>=CONFIG.maxEpochs){
+    state.training=false;
+    document.getElementById('btnTrain').textContent='Train';
+    setCaption('Training complete. Try the scenario presets to test the trained network.');
+  }
+}
+function resetAll(){
+  state.training=false;
+  document.getElementById('btnTrain').textContent='Train';
+  initRand=mulberry32(CONFIG.seed);
+  shuffleRand=mulberry32(44);
+  state.model=createModel(initRand);
+  state.epoch=0; state.lossHist=[]; state.accHist=[]; state.said90=false;
+  edges.forEach(e=> e.hist=[]);
+  updateEdges(); updateReadouts(null,null); silentForward(); drawChart();
+  setCaption('Weights reset to small random values. The network is naive again: press Train to watch it learn.');
+}
+
+function wireControls(){
+  const trainBtn=document.getElementById('btnTrain');
+  trainBtn.addEventListener('click', ()=>{
+    if(state.training){
+      state.training=false; trainBtn.textContent='Train';
+      setCaption('Paused. Press Train to continue, or Step to run a single epoch.');
+      return;
+    }
+    if(state.epoch>=CONFIG.maxEpochs) resetAll();
+    state.training=true; trainBtn.textContent='Pause';
+    setCaption('Training: each epoch runs forward passes and backpropagation over 400 synthetic field samples.');
+  });
+  document.getElementById('btnStep').addEventListener('click', ()=>{
+    state.training=false; trainBtn.textContent='Train';
+    doEpoch();
+  });
+  document.getElementById('btnReset').addEventListener('click', resetAll);
+  const eps=document.getElementById('eps'), lr=document.getElementById('lr');
+  paintRange(eps); paintRange(lr);
+  eps.addEventListener('input', ()=>{ state.eps=+eps.value; document.getElementById('epsVal').textContent=state.eps+' epochs/s'; paintRange(eps); });
+  lr.addEventListener('input', ()=>{ state.lr=+lr.value; document.getElementById('lrVal').textContent=fmt(state.lr,2); paintRange(lr); });
+  const map={ toggleTraining:'trainCard', toggleSensors:'sensorCard', togglePrediction:'predCard' };
+  Object.keys(map).forEach(id=>{
+    document.getElementById(id).addEventListener('change', e=>{
+      document.getElementById(map[id]).hidden=!e.target.checked;
+      drawChart();
+    });
+  });
+}
+
+const panel=document.getElementById('netPanel');
+panel.addEventListener('mousemove', e=>{
+  if(REDUCED) return;
+  const r=panel.getBoundingClientRect();
+  panel.style.setProperty('--mx', ((e.clientX-r.left)/r.width*100)+'%');
+  panel.style.setProperty('--my', ((e.clientY-r.top)/r.height*100)+'%');
+});
+
+function tick(now){
+  if(!state.paused){
+    tickPulses(now);
+    if(state.training && now-state.lastEpoch >= 1000/state.eps){
+      state.lastEpoch=now; doEpoch();
+    }
+    if(!state.forwardBusy && !REDUCED && document.visibilityState==='visible' && now-state.lastAmbient>150+Math.random()*250){
+      state.lastAmbient=now; spawnAmbientPulse();
+    }
+    if(state.mode==='idle' && document.visibilityState==='visible' && now-state.captionTimer>7000){
+      state.captionTimer=now;
+      state.captionIdx=(state.captionIdx+1)%CAPTIONS.length;
+      setCaption(CAPTIONS[state.captionIdx]);
+    }
+  }
+  pulseRaf=requestAnimationFrame(tick);
+}
+
+function init(){
+  initRand=mulberry32(CONFIG.seed);
+  dataRand=mulberry32(43);
+  shuffleRand=mulberry32(44);
+  const ds=makeDataset(dataRand);
+  state.train=ds.train; state.test=ds.test;
+  state.model=createModel(initRand);
+  buildSVG(); buildBars(); buildSliders(); buildPresets();
+  paintRange(document.getElementById('eps')); paintRange(document.getElementById('lr'));
+  wireControls();
+  let lastLoss=null, lastAcc=null;
+  for(let e=0;e<CONFIG.pretrainEpochs;e++){
+    lastLoss=trainEpoch(state.model, state.train, state.lr, shuffleRand, CONFIG.batchSize);
+    state.epoch++;
+    lastAcc=accuracy(state.model, state.test);
+    state.lossHist.push(lastLoss); state.accHist.push(lastAcc);
+    pushWeightHist();
+  }
+  if(lastAcc>=0.9) state.said90=true;
+  updateEdges(); updateReadouts(lastLoss, lastAcc); silentForward(); drawChart();
+  setCaption('Pre-trained on 400 field samples: click a condition preset below and watch the data flow. Reset in the training panel to watch it learn from scratch.');
+  state.captionTimer=performance.now();
+  if(EMBED){
+    document.getElementById('toggleSensors').checked=true;
+    document.getElementById('togglePrediction').checked=true;
+    document.getElementById('sensorCard').hidden=false;
+    document.getElementById('predCard').hidden=false;
+  }
+  window.addEventListener('resize', drawChart);
+  window.addEventListener('message', ev=>{
+    if(ev.data==='nn-pause'){ state.paused=true; state.training=false; }
+    if(ev.data==='nn-resume'){ state.paused=false; }
+  });
+  document.addEventListener('keydown', e=>{
+    var keys=['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','PageDown','PageUp',' ','Home','End'];
+    if(keys.indexOf(e.key)<0 || window.parent===window) return;
+    e.preventDefault();
+    window.parent.postMessage({type:'nn-key', key:e.key}, '*');
+  });
+  pulseRaf=requestAnimationFrame(tick);
+}
+init();
+})();
+</script>
+</body>
+</html>
